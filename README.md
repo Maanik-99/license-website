@@ -30,7 +30,8 @@ Default password: `daveadmin123` (change it via `.env`).
 3. Set Environment Variables:
    - `ADMIN_PASSWORD` = your strong admin password
    - `TOKEN_SECRET` = a long random secret string
-   - `DATA_DIR` = `/var/data` (optional: attach a persistent disk on Render so keys survive restarts)
+   - `DATABASE_URL` = your free PostgreSQL URL (e.g. **Supabase Session Pooler** URI or **Neon** connection string — tables are created automatically on first start!)
+   - `DATA_DIR` = `/var/data` *(only needed if you omit `DATABASE_URL` and use a paid Render Persistent Disk)*
 4. Copy your live HTTPS URL (e.g. `https://your-license-panel.onrender.com`).
 5. Open `../background.js` line 2 and set:
    ```js

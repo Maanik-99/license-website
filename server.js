@@ -2,7 +2,18 @@ const express = require("express");
 const path = require("path");
 const crypto = require("crypto");
 const { PORT, IS_DEFAULT_PASSWORD } = require("./src/config");
-const { loadDb, persistDb, addLog } = require("./src/store");
+const {
+  initStore,
+  getStorageMode,
+  listLicensesAndLogs,
+  findLicenseByKey,
+  findLicenseById,
+  getAllKeys,
+  insertLicenses,
+  saveLicense,
+  deleteLicenseById,
+  addLog
+} = require("./src/store");
 const {
   generateLicenseKey,
   normalizeKey,
@@ -36,8 +47,12 @@ app.use("/api/license", (req, res, next) => {
   next();
 });
 
+function asyncHandler(fn) {
+  return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+}
+
 app.get("/api/health", (req, res) => {
-  res.json({ ok: true, serverNow: Date.now(), status: "online" });
+  res.json({ ok: true, serverNow: Date.now(), status: "online", storage: getStorageMode() });
 });
 
 function getClientIp(req) {
@@ -79,7 +94,7 @@ function checkAndBindDevice(lic, deviceId, ip, now) {
 
 // ---------- EXTENSION LICENSE ENDPOINTS ----------
 
-app.post("/api/license/activate", async (req, res) => {
+app.post("/api/license/activate", asyncHandler(async (req, res) => {
   const now = Date.now();
   const key = normalizeKey(req.body?.key);
   const deviceId = req.body?.deviceId;
@@ -89,11 +104,9 @@ app.post("/api/license/activate", async (req, res) => {
     return res.status(400).json({ ok: false, valid: false, status: "invalid", reason: "Please enter a license key." });
   }
 
-  const db = loadDb();
-  const lic = db.licenses.find((item) => item.key === key);
+  const lic = await findLicenseByKey(key);
   if (!lic) {
-    addLog("auth_fail", key, `Invalid key attempt from ${ip}`);
-    await persistDb();
+    await addLog("auth_fail", key, `Invalid key attempt from ${ip}`);
     return res.status(404).json({ ok: false, valid: false, status: "invalid", reason: "Invalid license key." });
   }
 
@@ -128,8 +141,8 @@ app.post("/api/license/activate", async (req, res) => {
   // Check device lock
   const devCheck = checkAndBindDevice(lic, deviceId, ip, now);
   if (!devCheck.ok) {
-    addLog("device_block", lic.key, devCheck.reason);
-    await persistDb();
+    await addLog("device_block", lic.key, devCheck.reason);
+    await saveLicense(lic);
     return res.status(403).json({
       ok: false,
       valid: false,
@@ -153,7 +166,7 @@ app.post("/api/license/activate", async (req, res) => {
 
   const status = computeLicenseStatus(lic, now);
   if (!status.active) {
-    await persistDb();
+    await saveLicense(lic);
     return res.status(403).json({
       ok: false,
       valid: false,
@@ -165,9 +178,9 @@ app.post("/api/license/activate", async (req, res) => {
   }
 
   if (firstActivation) {
-    addLog("activated", lic.key, `Activated on first login (${ip})`);
+    await addLog("activated", lic.key, `Activated on first login (${ip})`);
   }
-  await persistDb();
+  await saveLicense(lic);
 
   return res.json({
     ok: true,
@@ -182,9 +195,9 @@ app.post("/api/license/activate", async (req, res) => {
     maxDevices: Number(lic.maxDevices) || 0,
     usedDevices: lic.devices.length
   });
-});
+}));
 
-app.post("/api/license/verify", async (req, res) => {
+app.post("/api/license/verify", asyncHandler(async (req, res) => {
   const now = Date.now();
   const key = normalizeKey(req.body?.key);
   const deviceId = req.body?.deviceId;
@@ -194,8 +207,7 @@ app.post("/api/license/verify", async (req, res) => {
     return res.status(400).json({ ok: false, valid: false, status: "invalid", reason: "Missing license key.", serverNow: now });
   }
 
-  const db = loadDb();
-  const lic = db.licenses.find((item) => item.key === key);
+  const lic = await findLicenseByKey(key);
   if (!lic) {
     return res.status(404).json({ ok: false, valid: false, status: "invalid", reason: "License key no longer exists.", serverNow: now });
   }
@@ -230,7 +242,7 @@ app.post("/api/license/verify", async (req, res) => {
   // Ensure device is still bound (e.g. if admin clicked Reset Devices, require re-login or re-bind if slot free)
   const devCheck = checkAndBindDevice(lic, deviceId, ip, now);
   if (!devCheck.ok) {
-    await persistDb();
+    await saveLicense(lic);
     return res.json({
       ok: true,
       valid: false,
@@ -242,7 +254,7 @@ app.post("/api/license/verify", async (req, res) => {
 
   lic.lastCheckAt = now;
   lic.totalChecks = (lic.totalChecks || 0) + 1;
-  await persistDb();
+  await saveLicense(lic);
 
   return res.json({
     ok: true,
@@ -256,7 +268,7 @@ app.post("/api/license/verify", async (req, res) => {
     maxDevices: Number(lic.maxDevices) || 0,
     usedDevices: lic.devices.length
   });
-});
+}));
 
 // ---------- ADMIN AUTH ENDPOINTS ----------
 
@@ -289,10 +301,10 @@ app.get("/api/admin/me", (req, res) => {
 
 // ---------- ADMIN LICENSE MANAGEMENT ENDPOINTS ----------
 
-app.get("/api/admin/licenses", requireAdmin, (req, res) => {
+app.get("/api/admin/licenses", requireAdmin, asyncHandler(async (req, res) => {
   const now = Date.now();
-  const db = loadDb();
-  const items = db.licenses.map((lic) => serializeLicense(lic, now));
+  const { licenses, logs } = await listLicensesAndLogs(40);
+  const items = licenses.map((lic) => serializeLicense(lic, now));
 
   const stats = { total: items.length, active: 0, pending: 0, paused: 0, expired: 0, revoked: 0 };
   for (const item of items) {
@@ -302,15 +314,15 @@ app.get("/api/admin/licenses", requireAdmin, (req, res) => {
   res.json({
     ok: true,
     serverNow: now,
+    storage: getStorageMode(),
     stats,
     licenses: items,
-    logs: db.logs.slice(0, 40)
+    logs
   });
-});
+}));
 
-app.post("/api/admin/licenses", requireAdmin, async (req, res) => {
+app.post("/api/admin/licenses", requireAdmin, asyncHandler(async (req, res) => {
   const now = Date.now();
-  const db = loadDb();
 
   const count = Math.min(50, Math.max(1, parseInt(req.body?.count, 10) || 1));
   const label = String(req.body?.label || "").trim().slice(0, 80);
@@ -329,23 +341,27 @@ app.post("/api/admin/licenses", requireAdmin, async (req, res) => {
     return res.status(400).json({ ok: false, error: "Duration must be at least 1 minute." });
   }
 
+  const existingKeys = await getAllKeys();
+
   if (customKey) {
     if (customKey.length < 4) {
       return res.status(400).json({ ok: false, error: "Custom key must be at least 4 characters." });
     }
-    if (db.licenses.some((l) => l.key === customKey)) {
+    if (existingKeys.has(customKey)) {
       return res.status(409).json({ ok: false, error: "That license key already exists." });
     }
   }
 
+  const newLicenses = [];
   const created = [];
   for (let i = 0; i < count; i++) {
     let key = customKey;
     if (!key) {
       do {
         key = generateLicenseKey(prefix);
-      } while (db.licenses.some((l) => l.key === key));
+      } while (existingKeys.has(key));
     }
+    existingKeys.add(key);
 
     const lic = {
       id: crypto.randomUUID(),
@@ -364,29 +380,31 @@ app.post("/api/admin/licenses", requireAdmin, async (req, res) => {
       lastCheckAt: null,
       totalChecks: 0
     };
-    db.licenses.unshift(lic);
+    newLicenses.push(lic);
     created.push(serializeLicense(lic, now));
   }
 
-  addLog(
+  await insertLicenses(newLicenses);
+  await addLog(
     "created",
     created.length === 1 ? created[0].key : `${created.length} KEYS`,
     `Created ${created.length} license(s) (${Math.round(durationMs / 60000)}m, mode: ${activationMode})`
   );
-  await persistDb();
 
   res.status(201).json({ ok: true, serverNow: now, created });
-});
+}));
 
-app.post("/api/admin/licenses/:id/adjust", requireAdmin, async (req, res) => {
+app.post("/api/admin/licenses/:id/adjust", requireAdmin, asyncHandler(async (req, res) => {
   const now = Date.now();
-  const db = loadDb();
-  const lic = db.licenses.find((l) => l.id === req.params.id);
+  const lic = await findLicenseById(req.params.id);
   if (!lic) return res.status(404).json({ ok: false, error: "License not found." });
 
+  let logType = "";
+  let logMsg = "";
   if (typeof req.body?.setRemainingMs === "number") {
     setLicenseRemainingTime(lic, req.body.setRemainingMs, now);
-    addLog("time_set", lic.key, `Set remaining time to ${Math.round(req.body.setRemainingMs / 60000)} min`);
+    logType = "time_set";
+    logMsg = `Set remaining time to ${Math.round(req.body.setRemainingMs / 60000)} min`;
   } else if (typeof req.body?.expiresAt === "number") {
     const targetRemaining = Math.max(0, req.body.expiresAt - now);
     if (!lic.activatedAt && lic.activationMode === "first_use") {
@@ -394,67 +412,65 @@ app.post("/api/admin/licenses/:id/adjust", requireAdmin, async (req, res) => {
       lic.activationMode = "immediate";
     }
     setLicenseRemainingTime(lic, targetRemaining, now);
-    addLog("time_set", lic.key, `Updated exact expiry time`);
+    logType = "time_set";
+    logMsg = "Updated exact expiry time";
   } else if (typeof req.body?.deltaMs === "number") {
     adjustLicenseTime(lic, req.body.deltaMs, now);
     const mins = Math.round(req.body.deltaMs / 60000);
-    addLog("time_adjust", lic.key, `${mins >= 0 ? "+" : ""}${mins} min adjusted`);
+    logType = "time_adjust";
+    logMsg = `${mins >= 0 ? "+" : ""}${mins} min adjusted`;
   } else {
     return res.status(400).json({ ok: false, error: "Provide deltaMs, setRemainingMs, or expiresAt." });
   }
 
-  await persistDb();
+  await saveLicense(lic);
+  await addLog(logType, lic.key, logMsg);
   res.json({ ok: true, serverNow: now, license: serializeLicense(lic, now) });
-});
+}));
 
-app.post("/api/admin/licenses/:id/pause", requireAdmin, async (req, res) => {
+app.post("/api/admin/licenses/:id/pause", requireAdmin, asyncHandler(async (req, res) => {
   const now = Date.now();
-  const db = loadDb();
-  const lic = db.licenses.find((l) => l.id === req.params.id);
+  const lic = await findLicenseById(req.params.id);
   if (!lic) return res.status(404).json({ ok: false, error: "License not found." });
 
   const wantPause = typeof req.body?.paused === "boolean" ? req.body.paused : !lic.paused;
   if (wantPause) {
     pauseLicense(lic, now);
-    addLog("paused", lic.key, "License paused by admin");
   } else {
     resumeLicense(lic, now);
-    addLog("resumed", lic.key, "License resumed by admin");
   }
 
-  await persistDb();
+  await saveLicense(lic);
+  await addLog(wantPause ? "paused" : "resumed", lic.key, wantPause ? "License paused by admin" : "License resumed by admin");
   res.json({ ok: true, serverNow: now, license: serializeLicense(lic, now) });
-});
+}));
 
-app.post("/api/admin/licenses/:id/revoke", requireAdmin, async (req, res) => {
+app.post("/api/admin/licenses/:id/revoke", requireAdmin, asyncHandler(async (req, res) => {
   const now = Date.now();
-  const db = loadDb();
-  const lic = db.licenses.find((l) => l.id === req.params.id);
+  const lic = await findLicenseById(req.params.id);
   if (!lic) return res.status(404).json({ ok: false, error: "License not found." });
 
   lic.revoked = typeof req.body?.revoked === "boolean" ? req.body.revoked : !lic.revoked;
-  addLog(lic.revoked ? "revoked" : "enabled", lic.key, lic.revoked ? "License revoked" : "License re-enabled");
-  await persistDb();
+  await saveLicense(lic);
+  await addLog(lic.revoked ? "revoked" : "enabled", lic.key, lic.revoked ? "License revoked" : "License re-enabled");
   res.json({ ok: true, serverNow: now, license: serializeLicense(lic, now) });
-});
+}));
 
-app.post("/api/admin/licenses/:id/reset-devices", requireAdmin, async (req, res) => {
+app.post("/api/admin/licenses/:id/reset-devices", requireAdmin, asyncHandler(async (req, res) => {
   const now = Date.now();
-  const db = loadDb();
-  const lic = db.licenses.find((l) => l.id === req.params.id);
+  const lic = await findLicenseById(req.params.id);
   if (!lic) return res.status(404).json({ ok: false, error: "License not found." });
 
   const prevCount = Array.isArray(lic.devices) ? lic.devices.length : 0;
   lic.devices = [];
-  addLog("device_reset", lic.key, `Cleared ${prevCount} bound device(s)`);
-  await persistDb();
+  await saveLicense(lic);
+  await addLog("device_reset", lic.key, `Cleared ${prevCount} bound device(s)`);
   res.json({ ok: true, serverNow: now, license: serializeLicense(lic, now) });
-});
+}));
 
-app.patch("/api/admin/licenses/:id", requireAdmin, async (req, res) => {
+app.patch("/api/admin/licenses/:id", requireAdmin, asyncHandler(async (req, res) => {
   const now = Date.now();
-  const db = loadDb();
-  const lic = db.licenses.find((l) => l.id === req.params.id);
+  const lic = await findLicenseById(req.params.id);
   if (!lic) return res.status(404).json({ ok: false, error: "License not found." });
 
   if (typeof req.body?.label === "string") {
@@ -464,20 +480,24 @@ app.patch("/api/admin/licenses/:id", requireAdmin, async (req, res) => {
     lic.maxDevices = Math.max(0, Math.min(100, parseInt(req.body.maxDevices, 10) || 0));
   }
 
-  await persistDb();
+  await saveLicense(lic);
   res.json({ ok: true, serverNow: now, license: serializeLicense(lic, now) });
-});
+}));
 
-app.delete("/api/admin/licenses/:id", requireAdmin, async (req, res) => {
+app.delete("/api/admin/licenses/:id", requireAdmin, asyncHandler(async (req, res) => {
   const now = Date.now();
-  const db = loadDb();
-  const idx = db.licenses.findIndex((l) => l.id === req.params.id);
-  if (idx === -1) return res.status(404).json({ ok: false, error: "License not found." });
+  const removed = await deleteLicenseById(req.params.id);
+  if (!removed) return res.status(404).json({ ok: false, error: "License not found." });
 
-  const [removed] = db.licenses.splice(idx, 1);
-  addLog("deleted", removed.key, "License deleted");
-  await persistDb();
+  await addLog("deleted", removed.key, "License deleted");
   res.json({ ok: true, serverNow: now });
+}));
+
+// Error handler for async routes
+app.use((err, req, res, next) => {
+  console.error("Server error:", err);
+  if (res.headersSent) return next(err);
+  res.status(500).json({ ok: false, error: "Internal server error." });
 });
 
 // Serve Admin Website
@@ -487,13 +507,19 @@ app.get("*", (req, res) => {
 });
 
 if (require.main === module) {
-  loadDb();
-  app.listen(PORT, () => {
-    console.log(`Dave License Server running on http://localhost:${PORT}`);
-    if (IS_DEFAULT_PASSWORD) {
-      console.log("WARNING: Using default ADMIN_PASSWORD (daveadmin123). Set ADMIN_PASSWORD in .env before deploying online!");
-    }
-  });
+  initStore()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`Dave License Server running on http://localhost:${PORT} (storage: ${getStorageMode()})`);
+        if (IS_DEFAULT_PASSWORD) {
+          console.log("WARNING: Using default ADMIN_PASSWORD (daveadmin123). Set ADMIN_PASSWORD in .env before deploying online!");
+        }
+      });
+    })
+    .catch((err) => {
+      console.error("Failed to initialize storage:", err);
+      process.exit(1);
+    });
 }
 
 module.exports = app;

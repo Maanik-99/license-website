@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dave License Control — Online Key Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <!-- LOGIN VIEW -->
+  <main id="loginView" class="login-shell hidden">
+    <div class="login-card">
+      <div class="brand-row">
+        <div class="logo-badge">DP</div>
+        <div>
+          <h1>DAVE LICENSE PANEL</h1>
+          <p class="muted">Online Key &amp; Time Control System</p>
+        </div>
+      </div>
+      <form id="loginForm" class="stack">
+        <label class="field">
+          <span>Admin Password</span>
+          <input type="password" id="loginPassword" placeholder="Enter admin password" required autocomplete="current-password" />
+        </label>
+        <div id="loginError" class="error-banner hidden"></div>
+        <button type="submit" class="btn btn-primary full" id="loginBtn">Unlock Control Panel</button>
+      </form>
+      <p class="hint center">Default local password: <code>daveadmin123</code> (set <code>ADMIN_PASSWORD</code> in <code>.env</code>)</p>
+    </div>
+  </main>
+
+  <!-- DASHBOARD VIEW -->
+  <div id="appView" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand-row">
+        <div class="logo-badge">DP</div>
+        <div>
+          <h1>DAVE LICENSE CONTROL</h1>
+          <div class="subline">
+            <span class="dot-live"></span>
+            <span id="serverUrlLabel">Online</span>
+            <button type="button" class="mini-copy" id="copyServerUrlBtn" title="Copy API URL for extension">Copy API URL</button>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-ghost" id="refreshBtn">↻ Refresh</button>
+        <button type="button" class="btn btn-danger-outline" id="logoutBtn">Logout</button>
+      </div>
+    </header>
+
+    <!-- STATS -->
+    <section class="stats-grid" id="statsGrid">
+      <div class="stat-card">
+        <span class="stat-label">Total Keys</span>
+        <strong class="stat-val" id="statTotal">0</strong>
+      </div>
+      <div class="stat-card accent-green">
+        <span class="stat-label">Active Now</span>
+        <strong class="stat-val" id="statActive">0</strong>
+      </div>
+      <div class="stat-card accent-cyan">
+        <span class="stat-label">Pending Login</span>
+        <strong class="stat-val" id="statPending">0</strong>
+      </div>
+      <div class="stat-card accent-amber">
+        <span class="stat-label">Paused</span>
+        <strong class="stat-val" id="statPaused">0</strong>
+      </div>
+      <div class="stat-card accent-red">
+        <span class="stat-label">Expired / Revoked</span>
+        <strong class="stat-val" id="statDead">0</strong>
+      </div>
+    </section>
+
+    <div class="main-grid">
+      <!-- CREATE LICENSE CARD -->
+      <section class="card create-card">
+        <div class="card-head">
+          <h2>+ Create New License</h2>
+          <span class="pill">Daily &amp; Timed</span>
+        </div>
+
+        <form id="createForm" class="stack">
+          <div>
+            <span class="field-label">Quick Duration Presets</span>
+            <div class="preset-row" id="presetRow">
+              <button type="button" class="preset-btn" data-d="0" data-h="1" data-m="0">1 Hour</button>
+              <button type="button" class="preset-btn" data-d="0" data-h="12" data-m="0">12 Hours</button>
+              <button type="button" class="preset-btn active" data-d="1" data-h="0" data-m="0">1 Day (24h)</button>
+              <button type="button" class="preset-btn" data-d="3" data-h="0" data-m="0">3 Days</button>
+              <button type="button" class="preset-btn" data-d="7" data-h="0" data-m="0">7 Days</button>
+              <button type="button" class="preset-btn" data-d="30" data-h="0" data-m="0">30 Days</button>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <label class="field">
+              <span>Days</span>
+              <input type="number" id="createDays" min="0" max="3650" value="1" />
+            </label>
+            <label class="field">
+              <span>Hours</span>
+              <input type="number" id="createHours" min="0" max="23" value="0" />
+            </label>
+            <label class="field">
+              <span>Minutes</span>
+              <input type="number" id="createMinutes" min="0" max="59" value="0" />
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>Timer Starts</span>
+              <select id="createMode">
+                <option value="first_use">On First Login (Recommended)</option>
+                <option value="immediate">Immediately on Create</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Max Devices</span>
+              <select id="createMaxDevices">
+                <option value="1">1 Device (Locked)</option>
+                <option value="2">2 Devices</option>
+                <option value="5">5 Devices</option>
+                <option value="0">Unlimited Devices</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>Customer / Note</span>
+              <input type="text" id="createLabel" placeholder="e.g. @buyer or Daily Pass" maxlength="80" />
+            </label>
+            <label class="field">
+              <span>Quantity</span>
+              <input type="number" id="createCount" min="1" max="50" value="1" />
+            </label>
+          </div>
+
+          <label class="field" id="customKeyField">
+            <span>Custom Key (optional, single key only)</span>
+            <input type="text" id="createCustomKey" placeholder="Leave blank for auto DAVE-XXXX-XXXX-XXXX" maxlength="40" />
+          </label>
+
+          <button type="submit" class="btn btn-primary full" id="createBtn">Generate License Key</button>
+        </form>
+
+        <div id="createdBanner" class="created-banner hidden"></div>
+      </section>
+
+      <!-- ACTIVITY LOGS -->
+      <section class="card logs-card">
+        <div class="card-head">
+          <h2>Recent Activity</h2>
+          <span class="muted small">Live server events</span>
+        </div>
+        <div id="logsList" class="logs-list"></div>
+      </section>
+    </div>
+
+    <!-- LICENSE LIST -->
+    <section class="card list-card">
+      <div class="list-toolbar">
+        <div class="filter-tabs" id="filterTabs">
+          <button type="button" class="tab-btn active" data-filter="all">All</button>
+          <button type="button" class="tab-btn" data-filter="active">Active</button>
+          <button type="button" class="tab-btn" data-filter="pending">Pending</button>
+          <button type="button" class="tab-btn" data-filter="paused">Paused</button>
+          <button type="button" class="tab-btn" data-filter="expired">Expired</button>
+          <button type="button" class="tab-btn" data-filter="revoked">Revoked</button>
+        </div>
+        <div class="search-box">
+          <input type="search" id="searchInput" placeholder="Search key or note..." />
+        </div>
+      </div>
+
+      <div id="licenseList" class="license-list"></div>
+    </section>
+  </div>
+
+  <!-- TIME CONTROL MODAL -->
+  <div id="timeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3>Control License Time</h3>
+          <p id="modalKeyText" class="mono cyan small"></p>
+        </div>
+        <button type="button" class="icon-close" id="closeModalBtn">✕</button>
+      </div>
+
+      <div class="modal-body stack">
+        <div class="modal-tabs">
+          <button type="button" class="modal-tab active" data-mode="adjust">Add / Subtract</button>
+          <button type="button" class="modal-tab" data-mode="exact">Set Exact Remaining</button>
+          <button type="button" class="modal-tab" data-mode="datetime">Pick Expiry Date/Time</button>
+        </div>
+
+        <!-- Mode: Add/Subtract -->
+        <div id="modeAdjust" class="stack">
+          <div class="grid-3">
+            <label class="field"><span>Days</span><input type="number" id="adjDays" min="0" value="0" /></label>
+            <label class="field"><span>Hours</span><input type="number" id="adjHours" min="0" value="1" /></label>
+            <label class="field"><span>Minutes</span><input type="number" id="adjMinutes" min="0" value="0" /></label>
+          </div>
+          <div class="grid-2">
+            <button type="button" class="btn btn-green" id="applyAddBtn">+ Add Time</button>
+            <button type="button" class="btn btn-amber" id="applySubBtn">- Subtract Time</button>
+          </div>
+        </div>
+
+        <!-- Mode: Set Exact Remaining -->
+        <div id="modeExact" class="stack hidden">
+          <div class="grid-3">
+            <label class="field"><span>Days</span><input type="number" id="setDays" min="0" value="1" /></label>
+            <label class="field"><span>Hours</span><input type="number" id="setHours" min="0" value="0" /></label>
+            <label class="field"><span>Minutes</span><input type="number" id="setMinutes" min="0" value="0" /></label>
+          </div>
+          <button type="button" class="btn btn-primary full" id="applySetBtn">Set Exact Active Time</button>
+        </div>
+
+        <!-- Mode: Date/Time Picker -->
+        <div id="modeDatetime" class="stack hidden">
+          <label class="field">
+            <span>Expire At (Local Time)</span>
+            <input type="datetime-local" id="setDatetimeInput" />
+          </label>
+          <button type="button" class="btn btn-primary full" id="applyDatetimeBtn">Apply Expiry Date &amp; Time</button>
+        </div>
+
+        <hr class="sep" />
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Label / Note</span>
+            <input type="text" id="editLabelInput" maxlength="80" />
+          </label>
+          <label class="field">
+            <span>Max Devices (0 = ∞)</span>
+            <input type="number" id="editMaxDevicesInput" min="0" max="100" />
+          </label>
+        </div>
+        <button type="button" class="btn btn-ghost full" id="saveMetaBtn">Save Note &amp; Device Limit</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

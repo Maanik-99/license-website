@@ -1,6 +1,6 @@
-# Dave License Control — Online Website & API
+# Jack License Control — Online Website & API
 
-A Node.js + Express online license key server and admin dashboard for **Dave Paypal Sender**.
+A Node.js + Express online license key server and admin dashboard for **Jack Paypal Sender**.
 
 ## Features
 - **Daily & Custom Timed Keys:** Create keys for 1 hour, 12 hours, 1 day (24h), 3 days, 7 days, 30 days, or any custom Days/Hours/Minutes.
@@ -19,7 +19,7 @@ npm install
 npm start
 ```
 Open `http://localhost:3000` in your browser.
-Default password: `daveadmin123` (change it via `.env`).
+Default password: `jackadmin123` (change it via `.env`).
 
 ## Deploy Online (Render / Railway / VPS)
 1. Upload/push the `license-website` folder to GitHub or your server.

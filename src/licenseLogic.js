@@ -11,8 +11,8 @@ function randomBlock(len = 4) {
   return out;
 }
 
-function generateLicenseKey(prefix = "DAVE") {
-  const cleanPrefix = (prefix || "DAVE").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "DAVE";
+function generateLicenseKey(prefix = "JACK") {
+  const cleanPrefix = (prefix || "JACK").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "JACK";
   return `${cleanPrefix}-${randomBlock(4)}-${randomBlock(4)}-${randomBlock(4)}`;
 }
 

@@ -24,13 +24,13 @@ function loadEnvFile(filePath) {
 loadEnvFile(path.join(__dirname, "..", ".env"));
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "daveadmin123";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "jackadmin123";
 const DATA_DIR = path.resolve(__dirname, "..", process.env.DATA_DIR || "./data");
 const DATABASE_URL = (process.env.DATABASE_URL || "").trim();
 const DATABASE_SSL = (process.env.DATABASE_SSL || "").trim().toLowerCase();
 const TOKEN_SECRET =
   process.env.TOKEN_SECRET ||
-  crypto.createHash("sha256").update(`dave-license:${ADMIN_PASSWORD}:${DATA_DIR}`).digest("hex");
+  crypto.createHash("sha256").update(`jack-license:${ADMIN_PASSWORD}:${DATA_DIR}`).digest("hex");
 
 module.exports = {
   PORT,

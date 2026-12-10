@@ -1,7 +1,7 @@
 const crypto = require("crypto");
 const { ADMIN_PASSWORD, TOKEN_SECRET } = require("./config");
 
-const COOKIE_NAME = "dave_admin_token";
+const COOKIE_NAME = "jack_admin_token";
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function timingSafeMatch(a, b) {

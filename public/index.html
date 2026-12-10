@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dave License Control — Online Key Panel</title>
+  <title>Jack License Control — Online Key Panel</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@600;700&display=swap" rel="stylesheet" />
@@ -16,9 +16,9 @@
   <main id="loginView" class="login-shell hidden">
     <div class="login-card">
       <div class="brand-row">
-        <div class="logo-badge">DP</div>
+        <div class="logo-badge">JP</div>
         <div>
-          <h1>DAVE LICENSE PANEL</h1>
+          <h1>JACK LICENSE PANEL</h1>
           <p class="muted">Online Key &amp; Time Control System</p>
         </div>
       </div>
@@ -30,7 +30,7 @@
         <div id="loginError" class="error-banner hidden"></div>
         <button type="submit" class="btn btn-primary full" id="loginBtn">Unlock Control Panel</button>
       </form>
-      <p class="hint center">Default local password: <code>daveadmin123</code> (set <code>ADMIN_PASSWORD</code> in <code>.env</code>)</p>
+      <p class="hint center">Default local password: <code>jackadmin123</code> (set <code>ADMIN_PASSWORD</code> in <code>.env</code>)</p>
     </div>
   </main>
 
@@ -38,9 +38,9 @@
   <div id="appView" class="app-shell hidden">
     <header class="topbar">
       <div class="brand-row">
-        <div class="logo-badge">DP</div>
+        <div class="logo-badge">JP</div>
         <div>
-          <h1>DAVE LICENSE CONTROL</h1>
+          <h1>JACK LICENSE CONTROL</h1>
           <div class="subline">
             <span class="dot-live"></span>
             <span id="serverUrlLabel">Online</span>
@@ -146,7 +146,7 @@
 
           <label class="field" id="customKeyField">
             <span>Custom Key (optional, single key only)</span>
-            <input type="text" id="createCustomKey" placeholder="Leave blank for auto DAVE-XXXX-XXXX-XXXX" maxlength="40" />
+            <input type="text" id="createCustomKey" placeholder="Leave blank for auto JACK-XXXX-XXXX-XXXX" maxlength="40" />
           </label>
 
           <button type="submit" class="btn btn-primary full" id="createBtn">Generate License Key</button>

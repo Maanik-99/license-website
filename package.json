@@ -1,7 +1,7 @@
 {
-  "name": "dave-license-server",
+  "name": "jack-license-server",
   "version": "1.0.0",
-  "description": "Online daily license key server and admin control panel for Dave Paypal Sender",
+  "description": "Online daily license key server and admin control panel for Jack Paypal Sender",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

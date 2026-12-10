@@ -326,7 +326,7 @@ app.post("/api/admin/licenses", requireAdmin, asyncHandler(async (req, res) => {
 
   const count = Math.min(50, Math.max(1, parseInt(req.body?.count, 10) || 1));
   const label = String(req.body?.label || "").trim().slice(0, 80);
-  const prefix = String(req.body?.prefix || "DAVE").trim();
+  const prefix = String(req.body?.prefix || "JACK").trim();
   const customKey = count === 1 ? normalizeKey(req.body?.customKey) : "";
   const activationMode = req.body?.activationMode === "immediate" ? "immediate" : "first_use";
   const rawMax = req.body?.maxDevices === undefined || req.body?.maxDevices === "" ? 1 : parseInt(req.body.maxDevices, 10);
@@ -510,9 +510,9 @@ if (require.main === module) {
   initStore()
     .then(() => {
       app.listen(PORT, () => {
-        console.log(`Dave License Server running on http://localhost:${PORT} (storage: ${getStorageMode()})`);
+        console.log(`Jack License Server running on http://localhost:${PORT} (storage: ${getStorageMode()})`);
         if (IS_DEFAULT_PASSWORD) {
-          console.log("WARNING: Using default ADMIN_PASSWORD (daveadmin123). Set ADMIN_PASSWORD in .env before deploying online!");
+          console.log("WARNING: Using default ADMIN_PASSWORD (jackadmin123). Set ADMIN_PASSWORD in .env before deploying online!");
         }
       });
     })
